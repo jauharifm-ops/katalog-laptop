@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jauhari Catalog Studio</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3659/3659899.png">
+
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js')
+            .then(reg => console.log('PWA Ready bro!', reg))
+            .catch(err => console.log('PWA Gagal nih:', err));
+        });
+      }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        /* Custom Crop Styles */
+        .crop-container {
+            user-select: none;
+            touch-action: none;
+        }
+        .crop-selection {
+            border: 2px dashed #fff;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+        const { jsPDF } = window.jspdf;
+
+        // --- COMPONENTS ---
+        const Icon = ({ name, size = 20, className = "" }) => {
+            const ref = useRef(null);
+            useEffect(() => {
+                if (ref.current) {
+                    ref.current.innerHTML = `<i data-lucide="${name}" width="${size}" height="${size}"></i>`;
+                    lucide.createIcons({ root: ref.current });
+                    const svg = ref.current.querySelector('svg');
+                    if (svg && className) {
+                        const existingClass = svg.getAttribute('class') || '';
+                        svg.setAttribute('class', `${existingClass} ${className}`.trim());
+                    }
+                }
+            }, [name, size, className]);
+            return <span ref={ref} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}></span>;
+        };
+
+        // --- CROPPER COMPONENT ---
+        const ImageCropper = ({ imageFile, onSave, onCancel }) => {
+            const [imageSrc, setImageSrc] = useState(null);
+            const imgRef = useRef(null);
+            const [selection, setSelection] = useState(null); 
+            const [isDragging, setIsDragging] = useState(false);
+            const [startPos, setStartPos] = useState({ x: 0, y: 0 });
+
+            useEffect(() => {
+                const url = URL.createObjectURL(imageFile);
+                setImageSrc(url);
+                return () => URL.revokeObjectURL(url);
+            }, [imageFile]);
+
+            const getCoords = (e) => {
+                const rect = imgRef.current.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: (clientX - rect.left) / rect.width * 100,
+                    y: (clientY - rect.top) / rect.height * 100
+                };
+            };
+
+            const handleMouseDown = (e) => {
+                if (!e.touches) e.preventDefault(); 
+                setIsDragging(true);
+                const coords = getCoords(e);
+                setStartPos(coords);
+                setSelection({ x: coords.x, y: coords.y, w: 0, h: 0 });
+            };
+
+            const handleMouseMove = (e) => {
+                if (!isDragging) return;
+                const coords = getCoords(e);
+                const x = Math.min(coords.x, startPos.x);
+                const y = Math.min(coords.y, startPos.y);
+                const w = Math.abs(coords.x - startPos.x);
+                const h = Math.abs(coords.y - startPos.y);
+                setSelection({
+                    x: Math.max(0, x),
+                    y: Math.max(0, y),
+                    w: Math.min(w, 100 - Math.max(0, x)),
+                    h: Math.min(h, 100 - Math.max(0, y))
+                });
+            };
+
+            const handleMouseUp = () => { setIsDragging(false); };
+            const handleReset = () => { setSelection(null); };
+
+            const handleCrop = () => {
+                if (!selection || selection.w < 1 || selection.h < 1) {
+                    alert("Silakan seleksi area gambar dulu.");
+                    return;
+                }
+                const img = imgRef.current;
+                const canvas = document.createElement('canvas');
+                const naturalW = img.naturalWidth;
+                const naturalH = img.naturalHeight;
+                const cropX = (selection.x / 100) * naturalW;
+                const cropY = (selection.y / 100) * naturalH;
+                const cropW = (selection.w / 100) * naturalW;
+                const cropH = (selection.h / 100) * naturalH;
+                canvas.width = cropW;
+                canvas.height = cropH;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+                canvas.toBlob((blob) => {
+                    const file = new File([blob], "cropped.jpg", { type: "image/jpeg" });
+                    onSave(file);
+                }, 'image/jpeg', 0.95);
+            };
+
+            return (
+                <div className="fixed inset-0 z-[70] bg-black flex flex-col">
+                    <div className="bg-slate-900 p-4 flex justify-between items-center text-white">
+                        <button onClick={onCancel} className="flex items-center gap-2 text-slate-300 hover:text-white"><Icon name="arrow-left" size={20}/> Batal</button>
+                        <span className="font-bold text-sm md:text-base">Potong Gambar</span>
+                        <div className="flex gap-2">
+                            <button onClick={handleReset} className="bg-slate-700 px-3 py-2 rounded-lg hover:bg-slate-600" title="Reset Seleksi"><Icon name="rotate-ccw" size={18}/></button>
+                            <button onClick={handleCrop} className="bg-indigo-600 px-4 py-2 rounded-lg font-bold hover:bg-indigo-500 flex items-center gap-2"><Icon name="check" size={18}/> Simpan</button>
+                        </div>
+                    </div>
+                    <div className="flex-1 flex items-center justify-center p-4 overflow-hidden relative bg-slate-800"
+                         onMouseUp={handleMouseUp} onTouchEnd={handleMouseUp} onMouseLeave={handleMouseUp}>
+                        {imageSrc && (
+                            <div className="relative crop-container inline-block"
+                                 onMouseDown={handleMouseDown} onMouseMove={handleMouseMove}
+                                 onTouchStart={handleMouseDown} onTouchMove={handleMouseMove}>
+                                <img ref={imgRef} src={imageSrc} className="max-h-[80vh] max-w-full object-contain pointer-events-none select-none" draggable="false"/>
+                                {selection && (
+                                    <div className="absolute crop-selection" style={{
+                                        left: `${selection.x}%`, top: `${selection.y}%`,
+                                        width: `${selection.w}%`, height: `${selection.h}%`
+                                    }}></div>
+                                )}
+                            </div>
+                        )}
+                        {!selection && <div className="absolute top-20 bg-black/60 text-white px-4 py-2 rounded-full text-sm pointer-events-none backdrop-blur-sm border border-white/10">Sentuh & Tarik untuk memotong</div>}
+                    </div>
+                </div>
+            );
+        };
+
+        function App() {
+            const [storeName, setStoreName] = useState(() => localStorage.getItem("jauhari_store") || "Jauhari.Laptop");
+            const [products, setProducts] = useState(() => {
+                const saved = localStorage.getItem("jauhari_products");
+                if (saved) return JSON.parse(saved);
+                return [{
+                    id: 1, mode: 'manual',
+                    manualData: { title: "Lenovo Thinkpad X270", price: "2.300.000", condition: "Bekas Mulus", processor: "Intel Core i5 Gen6", ram: "8 GB", storage: "256 GB SSD", gpu: "Intel HD Graphics", screen: "12.5 Inch", others: "Fisik Eks Pakai, All in Good Condition" },
+                    pasteText: "", images: [] 
+                }];
+            });
+            const [activeProductId, setActiveProductId] = useState(1);
+            const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+            const [generatedPreviews, setGeneratedPreviews] = useState([]); 
+            const [previewModal, setPreviewModal] = useState(null); 
+            const [croppingImage, setCroppingImage] = useState(null);
+
+            const activeProduct = products.find(p => p.id === activeProductId) || products[0];
+
+            useEffect(() => { localStorage.setItem("jauhari_store", storeName); }, [storeName]);
+            useEffect(() => {
+                const productsToSave = products.map(p => ({ ...p, images: [] }));
+                localStorage.setItem("jauhari_products", JSON.stringify(productsToSave));
+            }, [products]);
+
+            const getProductDisplayData = (product) => {
+                if (product.mode === 'manual') {
+                    const d = product.manualData;
+                    const specs = [d.processor, d.ram && `RAM ${d.ram}`, d.storage && `SSD ${d.storage}`, d.gpu, d.screen && `Layar ${d.screen}`, d.condition && `Kondisi: ${d.condition}`, d.others].filter(Boolean);
+                    return { title: d.title || "Judul Produk", price: d.price ? "Rp " + d.price : "", specs: specs };
+                } else {
+                    const lines = product.pasteText.split('\n').filter(line => line.trim() !== '');
+                    if (lines.length === 0) return { title: 'Nama Produk', price: '', specs: [] };
+                    const title = lines[0];
+                    let price = '', priceIndex = -1;
+                    for (let i = lines.length - 1; i >= 0; i--) {
+                        if (lines[i].toLowerCase().match(/rp|harga|idr/)) { price = lines[i].replace(/harga\s*:/i, '').trim(); priceIndex = i; break; }
+                    }
+                    const specs = priceIndex !== -1 ? lines.filter((_, i) => i !== 0 && i !== priceIndex) : lines.slice(1);
+                    return { title, price, specs };
+                }
+            };
+            const activeDisplayData = useMemo(() => getProductDisplayData(activeProduct), [activeProduct]);
+
+            const addProduct = () => {
+                const newId = Date.now();
+                setProducts(prev => [...prev, { id: newId, mode: 'manual', manualData: { title: "", price: "", condition: "Bekas", processor: "", ram: "", storage: "", gpu: "", screen: "", others: "" }, pasteText: "", images: [] }]);
+                setActiveProductId(newId);
+            };
+            const removeProduct = (id, e) => {
+                e.stopPropagation();
+                if (products.length === 1) return alert("Minimal 1 produk.");
+                setProducts(prev => {
+                    const filtered = prev.filter(p => p.id !== id);
+                    if (activeProductId === id) setActiveProductId(filtered[0].id);
+                    return filtered;
+                });
+            };
+            const updateProductData = (key, value) => {
+                setProducts(prev => prev.map(p => p.id !== activeProductId ? p : (p.mode === 'manual' ? { ...p, manualData: { ...p.manualData, [key]: value } } : { ...p, pasteText: value })));
+            };
+            const toggleMode = (mode) => setProducts(prev => prev.map(p => p.id === activeProductId ? { ...p, mode } : p));
+            const handleImageUpload = (e) => {
+                const files = Array.from(e.target.files);
+                if (files.length === 0) return;
+                setProducts(prev => prev.map(p => p.id === activeProductId ? { ...p, images: [...p.images, ...files] } : p));
+                e.target.value = '';
+            };
+            const removeImage = (imgIndex) => setProducts(prev => prev.map(p => p.id === activeProductId ? { ...p, images: p.images.filter((_, i) => i !== imgIndex) } : p));
+            const getFileName = (index) => `${activeDisplayData.title.replace(/[^a-zA-Z0-9]/g, '').substring(0, 15)}_${index + 1}.png`;
+
+            const startCrop = (index) => {
+                setCroppingImage({ index, file: activeProduct.images[index] });
+            };
+            const saveCrop = (newFile) => {
+                setProducts(prev => prev.map(p => {
+                    if (p.id !== activeProductId) return p;
+                    const newImages = [...p.images];
+                    newImages[croppingImage.index] = newFile;
+                    return { ...p, images: newImages };
+                }));
+                setCroppingImage(null);
+                setPreviewModal(null); 
+            };
+
+            const generateCanvas = async (product, imageFile) => {
+                return new Promise((resolve) => {
+                    const data = getProductDisplayData(product);
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    const width = 1080, height = 1920;
+                    canvas.width = width; canvas.height = height;
+                    const img = new Image(); img.src = URL.createObjectURL(imageFile);
+                    img.onload = () => {
+                        ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, width, height);
+                        const bgScale = Math.max(width/img.width, height/img.height);
+                        const bgX = (width/2) - (img.width/2)*bgScale;
+                        const bgY = (height/2) - (img.height/2)*bgScale;
+                        ctx.save(); ctx.filter = 'blur(60px) brightness(0.5)'; ctx.drawImage(img, bgX, bgY, img.width*bgScale, img.height*bgScale); ctx.restore();
+                        
+                        const cardMargin = 30, cardWidth = width - 60;
+                        const estimatedContentHeight = 250 + (data.specs.length * 50);
+                        const cardHeight = Math.min(estimatedContentHeight, 720);
+                        const cardY = height - cardHeight - 50;
+                        
+                        const imageAreaTop = 60, imageAreaBottom = cardY - 40;
+                        const availableHeight = imageAreaBottom - imageAreaTop;
+                        const scale = Math.max(width/img.width, availableHeight/img.height);
+                        const mainW = img.width*scale, mainH = img.height*scale;
+                        const mainX = (width - mainW)/2, mainY = imageAreaTop + (availableHeight - mainH)/2;
+                        
+                        ctx.save();
+                        ctx.beginPath(); ctx.rect(0, 0, width, cardY - 20); ctx.clip();
+                        ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 60; ctx.shadowOffsetY = 25;
+                        ctx.drawImage(img, mainX, mainY, mainW, mainH);
+                        ctx.restore();
+
+                        ctx.beginPath(); ctx.roundRect(cardMargin, cardY, cardWidth, cardHeight, 45);
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)'; ctx.shadowColor = "rgba(0,0,0,0.4)"; ctx.shadowBlur = 40; ctx.shadowOffsetY = 10; ctx.fill();
+
+                        const textX = cardMargin + 50; let textY = cardY + 70;
+                        ctx.fillStyle = '#1e293b'; ctx.font = '900 52px Inter';
+                        const words = data.title.split(' '); let line = ''; const maxTextW = cardWidth - 100;
+                        for(let n=0;n<words.length;n++) {
+                            const testLine = line + words[n] + ' ';
+                            if(ctx.measureText(testLine).width > maxTextW && n>0) { ctx.fillText(line, textX, textY); line = words[n] + ' '; textY += 60; }
+                            else { line = testLine; }
+                        }
+                        ctx.fillText(line, textX, textY); textY += 25;
+
+                        textY += 40;
+                        if(data.price) {
+                            ctx.font = 'bold 46px Inter'; const priceW = ctx.measureText(data.price).width;
+                            ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.roundRect(textX, textY - 50, priceW + 50, 70, 18); ctx.fill();
+                            ctx.fillStyle = '#fff'; ctx.fillText(data.price, textX + 25, textY); textY += 55;
+                        }
+
+                        textY += 35; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(textX, textY); ctx.lineTo(textX + maxTextW, textY); ctx.stroke(); textY += 55;
+
+                        ctx.fillStyle = '#334155'; ctx.font = '600 34px Inter'; const col2X = textX + maxTextW/2 + 20; let currentSpecY = textY;
+                        data.specs.slice(0, 8).forEach((spec, i) => {
+                            const label = "• " + spec.replace(/^[-•]\s*/, '').substring(0, 30);
+                            if(i%2===0) ctx.fillText(label, textX, currentSpecY);
+                            else { ctx.fillText(label, col2X, currentSpecY); currentSpecY += 50; }
+                        });
+
+                        ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = 'bold 26px Inter'; ctx.textAlign = 'center'; ctx.fillText(storeName, width/2, height-25);
+                        resolve(canvas.toDataURL('image/png', 0.9));
+                    };
+                });
+            };
+
+            const generateThumbnail = async (imageFile) => {
+                return new Promise((resolve) => {
+                    const img = new Image(); img.src = URL.createObjectURL(imageFile);
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const size = 600; 
+                        let w = img.width, h = img.height;
+                        if (w > h) { if (w > size) { h *= size/w; w = size; } } else { if (h > size) { w *= size/h; h = size; } }
+                        canvas.width = w; canvas.height = h;
+                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        resolve({ data: canvas.toDataURL('image/jpeg', 0.8), w, h });
+                    };
+                });
+            };
+
+            useEffect(() => {
+                const generateAll = async () => {
+                    if (activeProduct.images.length > 0) {
+                        const promises = activeProduct.images.map(img => generateCanvas(activeProduct, img));
+                        setGeneratedPreviews(await Promise.all(promises));
+                    } else setGeneratedPreviews([]);
+                };
+                generateAll();
+            }, [activeProduct, storeName]);
+
+            const handleGeneratePDF = async () => {
+                if (products.every(p => p.images.length === 0)) return alert("Upload foto dulu.");
+                setIsGeneratingPDF(true);
+                const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+                const pageWidth = doc.internal.pageSize.getWidth(), pageHeight = doc.internal.pageSize.getHeight();
+                const margin = 15;
+                const contentWidth = pageWidth - (margin * 2);
+                
+                const leftColWidth = 80; 
+                const gap = 5;
+                const rightColWidth = contentWidth - leftColWidth - gap; 
+                const imagesPerRow = 3; 
+                const imgGap = 1.0; 
+                const imgSize = (rightColWidth - ((imagesPerRow - 1) * imgGap)) / imagesPerRow; 
+                const imgHeight = imgSize; 
+
+                let y = margin;
+                const drawHeader = () => {
+                    doc.setFontSize(18); doc.setFont("helvetica", "bold"); doc.setTextColor(40);
+                    doc.text(`Katalog ${storeName}`, margin, 20);
+                    doc.setFontSize(10); doc.setFont("helvetica", "normal"); doc.setTextColor(100);
+                    doc.text(`Tanggal: ${new Date().toLocaleDateString('id-ID')}`, margin, 26);
+                    doc.setDrawColor(200); doc.line(margin, 30, pageWidth-margin, 30);
+                    return 40;
+                };
+                y = drawHeader();
+
+                for (const prod of products) {
+                    const data = getProductDisplayData(prod);
+                    const hasImages = prod.images.length > 0;
+                    doc.setFont("helvetica", "bold"); doc.setFontSize(14);
+                    const titleLines = doc.splitTextToSize(data.title, leftColWidth);
+                    const titleHeight = titleLines.length * 6;
+                    const priceHeight = data.price ? 8 : 0;
+                    const specsHeight = data.specs.length * 5;
+                    const textTotalHeight = titleHeight + priceHeight + specsHeight + 10; 
+
+                    let imagesTotalHeight = 0;
+                    if (hasImages) {
+                        const rows = Math.ceil(prod.images.length / imagesPerRow);
+                        imagesTotalHeight = rows * (imgSize + imgGap);
+                    }
+                    const rowHeight = Math.max(textTotalHeight, imagesTotalHeight) + 15;
+                    if (y + rowHeight > pageHeight - margin && y > 50) {
+                        doc.addPage(); y = drawHeader();
+                    }
+
+                    let ty = y;
+                    doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(0);
+                    doc.text(titleLines, margin, ty + 5);
+                    ty += titleHeight + 7; 
+
+                    if (data.price) {
+                        doc.setFontSize(13); doc.setTextColor(37, 99, 235);
+                        doc.text(data.price, margin, ty);
+                        ty += 8;
+                    }
+                    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(80);
+                    data.specs.forEach(spec => {
+                        doc.text(`• ${spec}`, margin, ty);
+                        ty += 5;
+                    });
+
+                    if (hasImages) {
+                        let ix = margin + leftColWidth + gap;
+                        let iy = y;
+                        let colCount = 0;
+                        for (let j = 0; j < prod.images.length; j++) {
+                            if (colCount >= imagesPerRow) {
+                                colCount = 0; ix = margin + leftColWidth + gap; iy += imgSize + imgGap;
+                            }
+                            try {
+                                const thumb = await generateThumbnail(prod.images[j]);
+                                const r = Math.min(imgSize/thumb.w, imgSize/thumb.h); 
+                                const w = thumb.w * r; const h = thumb.h * r;
+                                const ox = (imgSize - w) / 2; const oy = (imgSize - h) / 2;
+                                doc.addImage(thumb.data, 'JPEG', ix+ox, iy+oy, w, h);
+                                doc.setDrawColor(230); doc.rect(ix, iy, imgSize, imgSize); 
+                            } catch(e) {}
+                            ix += imgSize + imgGap; colCount++;
+                        }
+                    }
+                    y += rowHeight;
+                    doc.setDrawColor(220); doc.setLineWidth(0.5);
+                    doc.line(margin, y - 5, pageWidth - margin, y - 5);
+                }
+                const fy = pageHeight - 15;
+                doc.setFontSize(9); doc.setTextColor(150); doc.text(`Terima kasih telah berbelanja di ${storeName}`, pageWidth/2, fy, { align: 'center' });
+                const dateStr = new Date().toLocaleDateString('id-ID').replace(/\//g, '-');
+                const uniqueCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+                doc.save(`Jauhari.laptop.${dateStr}.${uniqueCode}.pdf`);
+                setIsGeneratingPDF(false);
+            };
+
+            const downloadAllImages = () => {
+                generatedPreviews.forEach((url, i) => {
+                    setTimeout(() => {
+                        const a = document.createElement('a'); a.href = url; a.download = `Story_${i+1}.png`; a.click();
+                    }, i * 1000);
+                });
+            };
+
+            const handlePrevPreview = (e) => {
+                e.stopPropagation();
+                if (previewModal && previewModal.index > 0) {
+                    const newIndex = previewModal.index - 1;
+                    setPreviewModal({ url: generatedPreviews[newIndex], index: newIndex });
+                }
+            };
+            const handleNextPreview = (e) => {
+                e.stopPropagation();
+                if (previewModal && previewModal.index < generatedPreviews.length - 1) {
+                    const newIndex = previewModal.index + 1;
+                    setPreviewModal({ url: generatedPreviews[newIndex], index: newIndex });
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-100 pb-20 font-sans">
+                    <header className="w-full bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm px-4 py-3 flex justify-between items-center">
+                        <div className="flex items-center gap-2"><div className="bg-indigo-600 text-white p-2 rounded-lg"><Icon name="layout-grid"/></div><h1 className="font-bold text-slate-800 hidden md:block">Catalog Studio</h1></div>
+                        <div className="flex gap-2"><input type="text" value={storeName} onChange={(e)=>setStoreName(e.target.value)} className="border border-slate-300 rounded px-3 py-1 text-sm font-semibold text-slate-700 w-32 md:w-auto"/><button onClick={()=>window.location.reload()} className="px-3 py-1 text-sm text-slate-500 border rounded flex items-center gap-1"><Icon name="rotate-ccw" size={14}/> Reset</button></div>
+                    </header>
+
+                    <div className="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <div className="lg:col-span-3 flex flex-col gap-4">
+                            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-3">
+                                <div className="flex justify-between mb-3"><h2 className="font-semibold text-sm">Produk</h2><button onClick={addProduct} className="bg-blue-600 text-white p-1 rounded"><Icon name="plus" size={16}/></button></div>
+                                <div className="max-h-[600px] overflow-y-auto space-y-2">
+                                    {products.map((p,i) => (
+                                        <div key={p.id} onClick={()=>setActiveProductId(p.id)} className={`p-2 rounded border cursor-pointer flex gap-2 ${p.id===activeProductId ? 'border-blue-500 bg-blue-50' : 'border-slate-200'}`}>
+                                            <div className="w-10 h-10 bg-slate-200 rounded overflow-hidden">{p.images.length>0 && <img src={URL.createObjectURL(p.images[0])} className="w-full h-full object-cover"/>}</div>
+                                            <div className="overflow-hidden"><div className="font-bold text-xs truncate">{getProductDisplayData(p).title}</div><div className="text-[10px] text-slate-500">{p.images.length} Foto</div></div>
+                                            <button onClick={(e)=>removeProduct(p.id,e)} className="ml-auto text-slate-300 hover:text-red-500"><Icon name="trash-2" size={14}/></button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="lg:col-span-5 flex flex-col gap-6">
+                            <div className="bg-white p-2 rounded-xl border flex gap-2">
+                                <button onClick={()=>toggleMode('manual')} className={`flex-1 py-2 text-sm rounded ${activeProduct.mode==='manual'?'bg-indigo-600 text-white':'text-slate-500'}`}>Manual</button>
+                                <button onClick={()=>toggleMode('paste')} className={`flex-1 py-2 text-sm rounded ${activeProduct.mode==='paste'?'bg-indigo-600 text-white':'text-slate-500'}`}>Paste</button>
+                            </div>
+                            <div className="bg-white p-4 rounded-xl border">
+                                <div className="flex gap-2 overflow-x-auto pb-2">
+                                    {activeProduct.images.map((img,i)=>(
+                                        <div key={i} className="relative w-20 h-20 flex-shrink-0 rounded overflow-hidden border group">
+                                            <img src={URL.createObjectURL(img)} className="w-full h-full object-cover"/>
+                                            <button onClick={()=>removeImage(i)} className="absolute top-0 right-0 bg-red-500 text-white p-0.5 opacity-0 group-hover:opacity-100"><Icon name="x" size={12}/></button>
+                                        </div>
+                                    ))}
+                                    <label className="w-20 h-20 border-2 border-dashed rounded flex flex-col items-center justify-center text-blue-500 cursor-pointer">
+                                        <Icon name="plus"/><span className="text-[9px] font-bold">FOTO</span><input type="file" multiple className="hidden" onChange={handleImageUpload}/>
+                                    </label>
+                                </div>
+                            </div>
+                            <div className="bg-white p-5 rounded-xl border">
+                                {activeProduct.mode==='manual' ? (
+                                    <div className="space-y-4">
+                                        <input type="text" className="w-full border rounded p-2 text-sm font-bold" value={activeProduct.manualData.title} onChange={e=>updateProductData('title',e.target.value)} placeholder="Judul Laptop"/>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <input type="text" className="w-full border rounded p-2 text-sm font-bold text-blue-600" value={activeProduct.manualData.price} onChange={e=>updateProductData('price',e.target.value)} placeholder="Harga"/>
+                                            <input type="text" className="w-full border rounded p-2 text-sm" value={activeProduct.manualData.condition} onChange={e=>updateProductData('condition',e.target.value)} placeholder="Kondisi"/>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <input type="text" className="border rounded p-2 text-sm" value={activeProduct.manualData.processor} onChange={e=>updateProductData('processor',e.target.value)} placeholder="Processor"/>
+                                            <input type="text" className="border rounded p-2 text-sm" value={activeProduct.manualData.ram} onChange={e=>updateProductData('ram',e.target.value)} placeholder="RAM"/>
+                                            <input type="text" className="border rounded p-2 text-sm" value={activeProduct.manualData.storage} onChange={e=>updateProductData('storage',e.target.value)} placeholder="Storage"/>
+                                            <input type="text" className="border rounded p-2 text-sm" value={activeProduct.manualData.screen} onChange={e=>updateProductData('screen',e.target.value)} placeholder="Layar"/>
+                                        </div>
+                                        <textarea className="w-full border rounded p-2 text-sm h-20" value={activeProduct.manualData.others} onChange={e=>updateProductData('others',e.target.value)} placeholder="Keterangan Lain"></textarea>
+                                    </div>
+                                ) : (
+                                    <textarea className="w-full h-80 p-3 bg-slate-50 border rounded text-sm font-mono" value={activeProduct.pasteText} onChange={e=>updateProductData('paste',e.target.value)} placeholder="Judul..."></textarea>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="lg:col-span-4 bg-white rounded-xl border flex flex-col h-[calc(100vh-100px)] sticky top-20">
+                            <div className="p-3 border-b font-bold text-sm text-slate-700">Preview ({generatedPreviews.length})</div>
+                            <div className="flex-1 overflow-y-auto p-3 bg-slate-100">
+                                <div className="grid grid-cols-4 gap-2">
+                                    {generatedPreviews.map((url,i)=>(
+                                        <div key={i} onClick={()=>setPreviewModal({url,index:i})} className="relative group shadow-sm rounded-lg overflow-hidden cursor-pointer border border-white hover:border-indigo-500 aspect-[9/16] bg-white">
+                                            <img src={url} className="w-full h-full object-cover"/>
+                                            <div className="absolute top-1 right-1 bg-black/60 text-white text-[8px] px-1 rounded-sm opacity-0 group-hover:opacity-100"><Icon name="maximize-2" size={10}/></div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="p-4 border-t space-y-2">
+                                <button onClick={downloadAllImages} disabled={!generatedPreviews.length} className="w-full py-2.5 border-2 border-slate-800 text-slate-800 rounded-lg font-bold hover:bg-slate-800 hover:text-white transition-colors flex justify-center gap-2"><Icon name="download" size={16}/> Download JPG</button>
+                                <button onClick={handleGeneratePDF} disabled={isGeneratingPDF} className="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 flex justify-center gap-2 shadow-lg">{isGeneratingPDF?<Icon name="loader-2" className="animate-spin"/>:<Icon name="file-text"/>} Download PDF</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {previewModal && (
+                        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={()=>setPreviewModal(null)}>
+                            <div className="relative max-w-md w-full bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col" onClick={e=>e.stopPropagation()}>
+                                <div className="p-3 border-b flex justify-between items-center bg-slate-50">
+                                    <h3 className="font-bold text-slate-700 text-sm flex items-center gap-2"><Icon name="image" size={16}/> Gambar #{previewModal.index+1}</h3>
+                                    <button onClick={()=>setPreviewModal(null)} className="text-slate-400 hover:text-red-500"><Icon name="x" size={18}/></button>
+                                </div>
+                                <div className="p-4 bg-slate-200 flex justify-center items-center min-h-[300px] relative group">
+                                    {previewModal.index>0 && <button onClick={handlePrevPreview} className="absolute left-2 bg-white/80 p-2 rounded-full shadow hover:scale-110"><Icon name="chevron-left"/></button>}
+                                    <img src={previewModal.url} className="max-h-[60vh] w-auto object-contain rounded-lg shadow-lg"/>
+                                    {previewModal.index<generatedPreviews.length-1 && <button onClick={handleNextPreview} className="absolute right-2 bg-white/80 p-2 rounded-full shadow hover:scale-110"><Icon name="chevron-right"/></button>}
+                                </div>
+                                <div className="p-4 bg-white border-t space-y-3">
+                                    <button onClick={()=>startCrop(previewModal.index)} className="w-full py-2.5 border-2 border-dashed border-indigo-300 text-indigo-600 hover:bg-indigo-50 rounded-xl font-bold flex justify-center gap-2"><Icon name="crop" size={20}/> Potong/Crop Foto Asli</button>
+                                    <button onClick={()=>{const a=document.createElement('a');a.href=previewModal.url;a.download=`Story_${previewModal.index+1}.png`;a.click()}} className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex justify-center gap-2 shadow-lg"><Icon name="download" size={20}/> Download Gambar Ini</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {croppingImage && (
+                        <ImageCropper 
+                            imageFile={croppingImage.file} 
+                            onSave={saveCrop} 
+                            onCancel={()=>setCroppingImage(null)} 
+                        />
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
