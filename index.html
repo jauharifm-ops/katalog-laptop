@@ -4,19 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jauhari Catalog Studio</title>
-    
+
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#4f46e5">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3659/3659899.png">
+    <link rel="apple-touch-icon" href="icons.png">
 
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('./sw.js')
             .then(reg => console.log('PWA Ready bro!', reg))
-            .catch(err => console.log('PWA Gagal nih:', err));
+            .catch(err => console.log('PWA Gagal:', err));
         });
       }
     </script>
@@ -170,6 +170,7 @@
         };
 
         function App() {
+            // --- STATE ---
             const [storeName, setStoreName] = useState(() => localStorage.getItem("jauhari_store") || "Jauhari.Laptop");
             const [products, setProducts] = useState(() => {
                 const saved = localStorage.getItem("jauhari_products");
@@ -182,6 +183,7 @@
             });
             const [activeProductId, setActiveProductId] = useState(1);
             const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+            const [isDownloadingAllJPGs, setIsDownloadingAllJPGs] = useState(false);
             const [generatedPreviews, setGeneratedPreviews] = useState([]); 
             const [previewModal, setPreviewModal] = useState(null); 
             const [croppingImage, setCroppingImage] = useState(null);
@@ -440,12 +442,46 @@
                 setIsGeneratingPDF(false);
             };
 
+            const downloadImage = (dataUrl, fileName) => {
+                const link = document.createElement('a');
+                link.href = dataUrl;
+                link.download = fileName;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
             const downloadAllImages = () => {
                 generatedPreviews.forEach((url, i) => {
                     setTimeout(() => {
-                        const a = document.createElement('a'); a.href = url; a.download = `Story_${i+1}.png`; a.click();
+                        const a = document.createElement('a'); a.href = url; a.download = `Story_${activeDisplayData.title.substring(0,10).replace(/\s/g,'')}_${i+1}.png`; a.click();
                     }, i * 1000);
                 });
+            };
+
+            const handleDownloadAllProductsJPG = async () => {
+                const allImagesToDownload = [];
+                for (let i = 0; i < products.length; i++) {
+                    const prod = products[i];
+                    if (prod.images.length === 0) continue;
+                    for (let j = 0; j < prod.images.length; j++) {
+                        allImagesToDownload.push({ prod, imgFile: prod.images[j], imgIndex: j });
+                    }
+                }
+                if (allImagesToDownload.length === 0) return alert("Belum ada foto di semua produk.");
+                setIsDownloadingAllJPGs(true);
+                for (let k = 0; k < allImagesToDownload.length; k++) {
+                    const { prod, imgFile, imgIndex } = allImagesToDownload[k];
+                    try {
+                        const dataUrl = await generateCanvas(prod, imgFile);
+                        const cleanTitle = getProductDisplayData(prod).title.replace(/[^a-zA-Z0-9]/g, '').substring(0, 15);
+                        const uniqueCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+                        const fileName = `Story_${cleanTitle}_${imgIndex + 1}_${uniqueCode}.png`;
+                        downloadImage(dataUrl, fileName);
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                    } catch (e) { console.error(e); }
+                }
+                setIsDownloadingAllJPGs(false);
             };
 
             const handlePrevPreview = (e) => {
@@ -538,9 +574,16 @@
                                     ))}
                                 </div>
                             </div>
-                            <div className="p-4 border-t space-y-2">
-                                <button onClick={downloadAllImages} disabled={!generatedPreviews.length} className="w-full py-2.5 border-2 border-slate-800 text-slate-800 rounded-lg font-bold hover:bg-slate-800 hover:text-white transition-colors flex justify-center gap-2"><Icon name="download" size={16}/> Download JPG</button>
-                                <button onClick={handleGeneratePDF} disabled={isGeneratingPDF} className="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 flex justify-center gap-2 shadow-lg">{isGeneratingPDF?<Icon name="loader-2" className="animate-spin"/>:<Icon name="file-text"/>} Download PDF</button>
+                            <div className="p-4 bg-white border-t border-slate-200 space-y-2">
+                                <div className="flex gap-2">
+                                    <button onClick={downloadAllImages} disabled={generatedPreviews.length === 0 || isDownloadingAllJPGs} className="flex-1 py-2.5 border-2 border-slate-800 text-slate-800 rounded-lg font-bold hover:bg-slate-800 hover:text-white transition-colors flex items-center justify-center gap-1 text-xs md:text-sm">
+                                        <Icon name="download" size={14} /> Produk Ini
+                                    </button>
+                                    <button onClick={handleDownloadAllProductsJPG} disabled={isDownloadingAllJPGs || products.every(p => p.images.length === 0)} className="flex-1 py-2.5 border-2 border-slate-800 text-slate-800 rounded-lg font-bold hover:bg-slate-800 hover:text-white transition-colors flex items-center justify-center gap-1 text-xs md:text-sm">
+                                        {isDownloadingAllJPGs ? <Icon name="loader-2" size={14} className="animate-spin" /> : <Icon name="images" size={14} />} Semua Produk
+                                    </button>
+                                </div>
+                                <button onClick={handleGeneratePDF} disabled={isGeneratingPDF || isDownloadingAllJPGs} className="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 flex justify-center gap-2 shadow-lg">{isGeneratingPDF ? <Icon name="loader-2" className="animate-spin" /> : <Icon name="file-text" />} Download PDF</button>
                             </div>
                         </div>
                     </div>
@@ -559,7 +602,7 @@
                                 </div>
                                 <div className="p-4 bg-white border-t space-y-3">
                                     <button onClick={()=>startCrop(previewModal.index)} className="w-full py-2.5 border-2 border-dashed border-indigo-300 text-indigo-600 hover:bg-indigo-50 rounded-xl font-bold flex justify-center gap-2"><Icon name="crop" size={20}/> Potong/Crop Foto Asli</button>
-                                    <button onClick={()=>{const a=document.createElement('a');a.href=previewModal.url;a.download=`Story_${previewModal.index+1}.png`;a.click()}} className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex justify-center gap-2 shadow-lg"><Icon name="download" size={20}/> Download Gambar Ini</button>
+                                    <button onClick={()=>{downloadImage(previewModal.url, `Story_${previewModal.index+1}.png`)}} className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex justify-center gap-2 shadow-lg"><Icon name="download" size={20}/> Download Gambar Ini</button>
                                 </div>
                             </div>
                         </div>
