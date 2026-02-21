@@ -27,21 +27,51 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        /* Custom Crop Styles */
-        .crop-container {
-            user-select: none;
-            touch-action: none;
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #050B14;
+            background-image: radial-gradient(ellipse 80% 80% at 50% -20%, rgba(6, 182, 212, 0.15), rgba(255, 255, 255, 0));
+            color: #e2e8f0;
         }
+
+        /* Tech Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0B1120; }
+        ::-webkit-scrollbar-thumb { background: #06b6d4; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #0891b2; box-shadow: 0 0 10px #06b6d4; }
+
+        /* Custom Crop Styles */
+        .crop-container { user-select: none; touch-action: none; }
         .crop-selection {
-            border: 2px dashed #fff;
-            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+            border: 2px dashed #06b6d4;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.7);
             pointer-events: none;
+        }
+
+        /* Glowing Border Animation */
+        .tech-panel {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(6, 182, 212, 0.2);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(6, 182, 212, 0.05);
+        }
+
+        .tech-input {
+            background: #0B1120;
+            border: 1px solid #1E293B;
+            color: #cffafe;
+            transition: all 0.3s ease;
+        }
+        .tech-input:focus {
+            outline: none;
+            border-color: #06b6d4;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.3), inset 0 0 10px rgba(6, 182, 212, 0.1);
         }
     </style>
 </head>
-<body class="bg-slate-100 text-slate-800 antialiased">
+<body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-50">
     <div id="root"></div>
 
     <script type="text/babel">
@@ -139,19 +169,19 @@
             };
 
             return (
-                <div className="fixed inset-0 z-[70] bg-black flex flex-col">
-                    <div className="bg-slate-900 p-4 flex justify-between items-center text-white">
-                        <button onClick={onCancel} className="flex items-center gap-2 text-slate-300 hover:text-white"><Icon name="arrow-left" size={20}/> Batal</button>
-                        <span className="font-bold text-sm md:text-base">Potong Gambar</span>
+                <div className="fixed inset-0 z-[70] bg-[#050B14]/95 backdrop-blur-xl flex flex-col">
+                    <div className="bg-[#0B1120] p-4 flex justify-between items-center border-b border-cyan-500/20 shadow-[0_0_20px_rgba(6,182,212,0.1)]">
+                        <button onClick={onCancel} className="flex items-center gap-2 text-cyan-400 hover:text-cyan-300 font-mono text-sm"><Icon name="arrow-left" size={20}/> Batal</button>
+                        <span className="font-bold text-sm md:text-base text-cyan-50 font-mono tracking-widest">Sistem Potong</span>
                         <div className="flex gap-2">
-                            <button onClick={handleReset} className="bg-slate-700 px-3 py-2 rounded-lg hover:bg-slate-600" title="Reset Seleksi"><Icon name="rotate-ccw" size={18}/></button>
-                            <button onClick={handleCrop} className="bg-indigo-600 px-4 py-2 rounded-lg font-bold hover:bg-indigo-500 flex items-center gap-2"><Icon name="check" size={18}/> Simpan</button>
+                            <button onClick={handleReset} className="bg-slate-800 border border-slate-600 px-3 py-2 rounded-lg hover:border-cyan-500 text-slate-300 hover:text-cyan-400 transition-all shadow-[0_0_10px_rgba(0,0,0,0.5)]" title="Reset Seleksi"><Icon name="rotate-ccw" size={18}/></button>
+                            <button onClick={handleCrop} className="bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2 rounded-lg font-bold hover:from-cyan-500 hover:to-blue-500 flex items-center gap-2 text-white shadow-[0_0_15px_rgba(6,182,212,0.5)] border border-cyan-400/50 transition-all"><Icon name="check" size={18}/> Simpan</button>
                         </div>
                     </div>
-                    <div className="flex-1 flex items-center justify-center p-4 overflow-hidden relative bg-slate-800"
+                    <div className="flex-1 flex items-center justify-center p-4 overflow-hidden relative"
                          onMouseUp={handleMouseUp} onTouchEnd={handleMouseUp} onMouseLeave={handleMouseUp}>
                         {imageSrc && (
-                            <div className="relative crop-container inline-block"
+                            <div className="relative crop-container inline-block ring-2 ring-cyan-500/20 rounded-lg overflow-hidden shadow-[0_0_50px_rgba(6,182,212,0.1)]"
                                  onMouseDown={handleMouseDown} onMouseMove={handleMouseMove}
                                  onTouchStart={handleMouseDown} onTouchMove={handleMouseMove}>
                                 <img ref={imgRef} src={imageSrc} className="max-h-[80vh] max-w-full object-contain pointer-events-none select-none" draggable="false"/>
@@ -163,7 +193,7 @@
                                 )}
                             </div>
                         )}
-                        {!selection && <div className="absolute top-20 bg-black/60 text-white px-4 py-2 rounded-full text-sm pointer-events-none backdrop-blur-sm border border-white/10">Sentuh & Tarik untuk memotong</div>}
+                        {!selection && <div className="absolute top-20 bg-cyan-950/80 border border-cyan-500/50 text-cyan-300 px-6 py-2.5 rounded-full text-sm pointer-events-none backdrop-blur-md shadow-[0_0_20px_rgba(6,182,212,0.3)] font-mono animate-pulse">Sentuh & Tarik untuk memotong</div>}
                     </div>
                 </div>
             );
@@ -181,7 +211,14 @@
                     pasteText: "", images: [] 
                 }];
             });
-            const [activeProductId, setActiveProductId] = useState(1);
+            const [activeProductId, setActiveProductId] = useState(() => {
+                const saved = localStorage.getItem("jauhari_products");
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed.length > 0) return parsed[0].id;
+                }
+                return 1;
+            });
             const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
             const [isDownloadingAllJPGs, setIsDownloadingAllJPGs] = useState(false);
             const [generatedPreviews, setGeneratedPreviews] = useState([]); 
@@ -256,6 +293,7 @@
                 setPreviewModal(null); 
             };
 
+            // --- GENERATOR: Story Image (V7 - ZOOM & COVER) ---
             const generateCanvas = async (product, imageFile) => {
                 return new Promise((resolve) => {
                     const data = getProductDisplayData(product);
@@ -348,6 +386,7 @@
                 generateAll();
             }, [activeProduct, storeName]);
 
+            // --- PDF GENERATOR ---
             const handleGeneratePDF = async () => {
                 if (products.every(p => p.images.length === 0)) return alert("Upload foto dulu.");
                 setIsGeneratingPDF(true);
@@ -359,12 +398,14 @@
                 const leftColWidth = 80; 
                 const gap = 5;
                 const rightColWidth = contentWidth - leftColWidth - gap; 
+                
                 const imagesPerRow = 3; 
                 const imgGap = 1.0; 
                 const imgSize = (rightColWidth - ((imagesPerRow - 1) * imgGap)) / imagesPerRow; 
                 const imgHeight = imgSize; 
 
                 let y = margin;
+
                 const drawHeader = () => {
                     doc.setFontSize(18); doc.setFont("helvetica", "bold"); doc.setTextColor(40);
                     doc.text(`Katalog ${storeName}`, margin, 20);
@@ -378,6 +419,7 @@
                 for (const prod of products) {
                     const data = getProductDisplayData(prod);
                     const hasImages = prod.images.length > 0;
+
                     doc.setFont("helvetica", "bold"); doc.setFontSize(14);
                     const titleLines = doc.splitTextToSize(data.title, leftColWidth);
                     const titleHeight = titleLines.length * 6;
@@ -390,11 +432,14 @@
                         const rows = Math.ceil(prod.images.length / imagesPerRow);
                         imagesTotalHeight = rows * (imgSize + imgGap);
                     }
+
                     const rowHeight = Math.max(textTotalHeight, imagesTotalHeight) + 15;
+
                     if (y + rowHeight > pageHeight - margin && y > 50) {
                         doc.addPage(); y = drawHeader();
                     }
 
+                    // --- RENDER TEXT ---
                     let ty = y;
                     doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(0);
                     doc.text(titleLines, margin, ty + 5);
@@ -405,40 +450,55 @@
                         doc.text(data.price, margin, ty);
                         ty += 8;
                     }
+
                     doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(80);
                     data.specs.forEach(spec => {
                         doc.text(`• ${spec}`, margin, ty);
                         ty += 5;
                     });
 
+                    // --- RENDER IMAGES ---
                     if (hasImages) {
                         let ix = margin + leftColWidth + gap;
                         let iy = y;
                         let colCount = 0;
+                        
                         for (let j = 0; j < prod.images.length; j++) {
                             if (colCount >= imagesPerRow) {
-                                colCount = 0; ix = margin + leftColWidth + gap; iy += imgSize + imgGap;
+                                colCount = 0;
+                                ix = margin + leftColWidth + gap;
+                                iy += imgSize + imgGap;
                             }
+
                             try {
                                 const thumb = await generateThumbnail(prod.images[j]);
                                 const r = Math.min(imgSize/thumb.w, imgSize/thumb.h); 
-                                const w = thumb.w * r; const h = thumb.h * r;
-                                const ox = (imgSize - w) / 2; const oy = (imgSize - h) / 2;
+                                const w = thumb.w * r; 
+                                const h = thumb.h * r;
+                                const ox = (imgSize - w) / 2;
+                                const oy = (imgSize - h) / 2;
+                                
                                 doc.addImage(thumb.data, 'JPEG', ix+ox, iy+oy, w, h);
                                 doc.setDrawColor(230); doc.rect(ix, iy, imgSize, imgSize); 
                             } catch(e) {}
-                            ix += imgSize + imgGap; colCount++;
+                            
+                            ix += imgSize + imgGap;
+                            colCount++;
                         }
                     }
+
                     y += rowHeight;
                     doc.setDrawColor(220); doc.setLineWidth(0.5);
                     doc.line(margin, y - 5, pageWidth - margin, y - 5);
                 }
+
                 const fy = pageHeight - 15;
                 doc.setFontSize(9); doc.setTextColor(150); doc.text(`Terima kasih telah berbelanja di ${storeName}`, pageWidth/2, fy, { align: 'center' });
+                
                 const dateStr = new Date().toLocaleDateString('id-ID').replace(/\//g, '-');
                 const uniqueCode = Math.random().toString(36).substring(2, 6).toUpperCase();
                 doc.save(`Jauhari.laptop.${dateStr}.${uniqueCode}.pdf`);
+                
                 setIsGeneratingPDF(false);
             };
 
@@ -468,8 +528,14 @@
                         allImagesToDownload.push({ prod, imgFile: prod.images[j], imgIndex: j });
                     }
                 }
-                if (allImagesToDownload.length === 0) return alert("Belum ada foto di semua produk.");
+
+                if (allImagesToDownload.length === 0) {
+                    alert("Belum ada foto di semua produk.");
+                    return;
+                }
+
                 setIsDownloadingAllJPGs(true);
+
                 for (let k = 0; k < allImagesToDownload.length; k++) {
                     const { prod, imgFile, imgIndex } = allImagesToDownload[k];
                     try {
@@ -477,10 +543,14 @@
                         const cleanTitle = getProductDisplayData(prod).title.replace(/[^a-zA-Z0-9]/g, '').substring(0, 15);
                         const uniqueCode = Math.random().toString(36).substring(2, 6).toUpperCase();
                         const fileName = `Story_${cleanTitle}_${imgIndex + 1}_${uniqueCode}.png`;
+                        
                         downloadImage(dataUrl, fileName);
                         await new Promise(resolve => setTimeout(resolve, 1000));
-                    } catch (e) { console.error(e); }
+                    } catch (e) {
+                        console.error(e);
+                    }
                 }
+
                 setIsDownloadingAllJPGs(false);
             };
 
@@ -491,6 +561,7 @@
                     setPreviewModal({ url: generatedPreviews[newIndex], index: newIndex });
                 }
             };
+
             const handleNextPreview = (e) => {
                 e.stopPropagation();
                 if (previewModal && previewModal.index < generatedPreviews.length - 1) {
@@ -500,109 +571,211 @@
             };
 
             return (
-                <div className="min-h-screen bg-slate-100 pb-20 font-sans">
-                    <header className="w-full bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm px-4 py-3 flex justify-between items-center">
-                        <div className="flex items-center gap-2"><div className="bg-indigo-600 text-white p-2 rounded-lg"><Icon name="layout-grid"/></div><h1 className="font-bold text-slate-800 hidden md:block">Catalog Studio</h1></div>
-                        <div className="flex gap-2"><input type="text" value={storeName} onChange={(e)=>setStoreName(e.target.value)} className="border border-slate-300 rounded px-3 py-1 text-sm font-semibold text-slate-700 w-32 md:w-auto"/><button onClick={()=>window.location.reload()} className="px-3 py-1 text-sm text-slate-500 border rounded flex items-center gap-1"><Icon name="rotate-ccw" size={14}/> Reset</button></div>
+                <div className="min-h-screen pb-20 font-sans relative">
+                    
+                    {/* Header: Tech Style */}
+                    <header className="w-full bg-[#0F172A]/90 backdrop-blur-xl border-b border-cyan-500/20 sticky top-0 z-50 shadow-[0_4px_30px_rgba(6,182,212,0.1)] px-4 py-3 flex justify-between items-center">
+                        <div className="flex items-center gap-3">
+                            <div className="bg-gradient-to-br from-cyan-500 to-blue-600 text-white p-2 rounded-lg shadow-[0_0_15px_rgba(6,182,212,0.5)] border border-cyan-400/50">
+                                <Icon name="cpu" size={20}/>
+                            </div>
+                            <div className="flex flex-col">
+                                <h1 className="font-black text-cyan-50 tracking-wider text-lg hidden md:block uppercase shadow-cyan-500 text-shadow-sm">Catalog Studio</h1>
+                                <span className="text-[10px] text-cyan-400/60 font-mono tracking-normal capitalize mt-[-2px] hidden md:block">Created by Johan</span>
+                            </div>
+                        </div>
+                        <div className="flex gap-3">
+                            <input type="text" value={storeName} onChange={(e)=>setStoreName(e.target.value)} className="tech-input rounded-lg px-4 py-1.5 text-sm font-semibold w-32 md:w-48 placeholder-slate-600 focus:ring-1 focus:ring-cyan-500" placeholder="Nama Toko" />
+                            <button onClick={()=>window.location.reload()} className="px-3 py-1.5 text-sm text-cyan-400/70 border border-cyan-500/30 rounded-lg hover:bg-cyan-500/10 hover:text-cyan-300 hover:border-cyan-400 transition-all flex items-center gap-1 shadow-[inset_0_0_10px_rgba(6,182,212,0.05)]">
+                                <Icon name="rotate-ccw" size={14}/> Reset
+                            </button>
+                        </div>
                     </header>
 
-                    <div className="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className="max-w-[1600px] mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 relative z-10">
+                        
+                        {/* 1. PRODUCT LIST */}
                         <div className="lg:col-span-3 flex flex-col gap-4">
-                            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-3">
-                                <div className="flex justify-between mb-3"><h2 className="font-semibold text-sm">Produk</h2><button onClick={addProduct} className="bg-blue-600 text-white p-1 rounded"><Icon name="plus" size={16}/></button></div>
-                                <div className="max-h-[600px] overflow-y-auto space-y-2">
-                                    {products.map((p,i) => (
-                                        <div key={p.id} onClick={()=>setActiveProductId(p.id)} className={`p-2 rounded border cursor-pointer flex gap-2 ${p.id===activeProductId ? 'border-blue-500 bg-blue-50' : 'border-slate-200'}`}>
-                                            <div className="w-10 h-10 bg-slate-200 rounded overflow-hidden">{p.images.length>0 && <img src={URL.createObjectURL(p.images[0])} className="w-full h-full object-cover"/>}</div>
-                                            <div className="overflow-hidden"><div className="font-bold text-xs truncate">{getProductDisplayData(p).title}</div><div className="text-[10px] text-slate-500">{p.images.length} Foto</div></div>
-                                            <button onClick={(e)=>removeProduct(p.id,e)} className="ml-auto text-slate-300 hover:text-red-500"><Icon name="trash-2" size={14}/></button>
-                                        </div>
-                                    ))}
+                            <div className="tech-panel rounded-xl overflow-hidden flex flex-col max-h-[80vh]">
+                                <div className="p-4 border-b border-slate-700/50 bg-[#1E293B]/40 flex justify-between items-center">
+                                    <h2 className="font-mono font-bold text-xs text-cyan-400 tracking-widest flex items-center gap-2">
+                                        <Icon name="database" size={16}/> Daftar Produk
+                                    </h2>
+                                    <button onClick={addProduct} className="bg-cyan-600/20 hover:bg-cyan-500 hover:shadow-[0_0_15px_rgba(6,182,212,0.6)] text-cyan-400 hover:text-white border border-cyan-500/30 p-1.5 rounded-lg transition-all">
+                                        <Icon name="plus" size={16}/>
+                                    </button>
+                                </div>
+                                <div className="overflow-y-auto p-3 space-y-3 flex-1 no-scrollbar">
+                                    {products.map((p,i) => {
+                                        const d = getProductDisplayData(p);
+                                        const isActive = p.id === activeProductId;
+                                        return (
+                                            <div key={p.id} onClick={()=>setActiveProductId(p.id)} className={`p-3 rounded-lg border cursor-pointer flex gap-3 transition-all duration-300 ${isActive ? 'bg-cyan-900/30 border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.2)]' : 'bg-[#0B1120]/50 border-slate-700 hover:border-cyan-500/50 hover:bg-[#0F172A]'}`}>
+                                                <div className="w-12 h-12 bg-slate-900 rounded-md border border-slate-700 overflow-hidden flex-shrink-0 relative">
+                                                    {p.images.length>0 ? <img src={URL.createObjectURL(p.images[0])} className="w-full h-full object-cover opacity-90"/> : <div className="w-full h-full flex items-center justify-center"><Icon name="image" size={16} className="text-slate-600"/></div>}
+                                                    {isActive && <div className="absolute inset-0 ring-2 ring-cyan-400 rounded-md"></div>}
+                                                </div>
+                                                <div className="overflow-hidden flex-1">
+                                                    <div className={`font-bold text-sm truncate ${isActive ? 'text-cyan-50' : 'text-slate-300'}`}>{d.title || `Produk Baru`}</div>
+                                                    <div className="text-[10px] text-cyan-500/70 font-mono mt-1 flex items-center gap-1"><Icon name="camera" size={10}/> {p.images.length} Foto</div>
+                                                </div>
+                                                <button onClick={(e)=>removeProduct(p.id,e)} className="ml-auto text-slate-500 hover:text-red-400 hover:bg-red-500/10 p-1 rounded-md h-fit"><Icon name="trash-2" size={16}/></button>
+                                            </div>
+                                        )
+                                    })}
                                 </div>
                             </div>
                         </div>
 
+                        {/* 2. EDITOR */}
                         <div className="lg:col-span-5 flex flex-col gap-6">
-                            <div className="bg-white p-2 rounded-xl border flex gap-2">
-                                <button onClick={()=>toggleMode('manual')} className={`flex-1 py-2 text-sm rounded ${activeProduct.mode==='manual'?'bg-indigo-600 text-white':'text-slate-500'}`}>Manual</button>
-                                <button onClick={()=>toggleMode('paste')} className={`flex-1 py-2 text-sm rounded ${activeProduct.mode==='paste'?'bg-indigo-600 text-white':'text-slate-500'}`}>Paste</button>
+                            {/* Toggle */}
+                            <div className="tech-panel p-2 rounded-xl flex gap-2">
+                                <button onClick={()=>toggleMode('manual')} className={`flex-1 py-2.5 text-xs font-mono tracking-widest rounded-lg flex items-center justify-center gap-2 transition-all ${activeProduct.mode==='manual'?'bg-cyan-600/20 border border-cyan-400 text-cyan-300 shadow-[inset_0_0_10px_rgba(6,182,212,0.2)]':'text-slate-500 hover:text-slate-300 border border-transparent'}`}>
+                                    <Icon name="list" size={16} /> Input Manual
+                                </button>
+                                <button onClick={()=>toggleMode('paste')} className={`flex-1 py-2.5 text-xs font-mono tracking-widest rounded-lg flex items-center justify-center gap-2 transition-all ${activeProduct.mode==='paste'?'bg-cyan-600/20 border border-cyan-400 text-cyan-300 shadow-[inset_0_0_10px_rgba(6,182,212,0.2)]':'text-slate-500 hover:text-slate-300 border border-transparent'}`}>
+                                    <Icon name="clipboard" size={16} /> Paste Teks
+                                </button>
                             </div>
-                            <div className="bg-white p-4 rounded-xl border">
-                                <div className="flex gap-2 overflow-x-auto pb-2">
+
+                            {/* Images */}
+                            <div className="tech-panel p-5 rounded-xl">
+                                <h3 className="text-xs font-mono tracking-widest text-cyan-500 mb-4 flex items-center gap-2"><Icon name="image" size={14}/> Foto Produk ({activeProduct.images.length})</h3>
+                                <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
                                     {activeProduct.images.map((img,i)=>(
-                                        <div key={i} className="relative w-20 h-20 flex-shrink-0 rounded overflow-hidden border group">
-                                            <img src={URL.createObjectURL(img)} className="w-full h-full object-cover"/>
-                                            <button onClick={()=>removeImage(i)} className="absolute top-0 right-0 bg-red-500 text-white p-0.5 opacity-0 group-hover:opacity-100"><Icon name="x" size={12}/></button>
+                                        <div key={i} className="relative w-24 h-24 flex-shrink-0 rounded-lg bg-slate-900 overflow-hidden border border-slate-700 hover:border-cyan-500 transition-all group">
+                                            <img src={URL.createObjectURL(img)} className="w-full h-full object-cover opacity-80 group-hover:opacity-100"/>
+                                            <button onClick={()=>removeImage(i)} className="absolute top-1 right-1 bg-red-500/80 hover:bg-red-500 text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition-all backdrop-blur-sm"><Icon name="x" size={12}/></button>
                                         </div>
                                     ))}
-                                    <label className="w-20 h-20 border-2 border-dashed rounded flex flex-col items-center justify-center text-blue-500 cursor-pointer">
-                                        <Icon name="plus"/><span className="text-[9px] font-bold">FOTO</span><input type="file" multiple className="hidden" onChange={handleImageUpload}/>
+                                    <label className="w-24 h-24 flex-shrink-0 border-2 border-dashed border-cyan-500/40 bg-cyan-500/5 rounded-lg flex flex-col items-center justify-center text-cyan-500 cursor-pointer hover:bg-cyan-500/10 hover:border-cyan-400 transition-all shadow-[inset_0_0_20px_rgba(6,182,212,0.05)]">
+                                        <Icon name="upload-cloud" size={24} className="mb-1"/>
+                                        <span className="text-[10px] font-mono font-bold tracking-wider">UPLOAD</span>
+                                        <input type="file" multiple accept="image/*" className="hidden" onChange={handleImageUpload}/>
                                     </label>
                                 </div>
                             </div>
-                            <div className="bg-white p-5 rounded-xl border">
+
+                            {/* Inputs */}
+                            <div className="tech-panel p-5 rounded-xl flex-1">
                                 {activeProduct.mode==='manual' ? (
-                                    <div className="space-y-4">
-                                        <input type="text" className="w-full border rounded p-2 text-sm font-bold" value={activeProduct.manualData.title} onChange={e=>updateProductData('title',e.target.value)} placeholder="Judul Laptop"/>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <input type="text" className="w-full border rounded p-2 text-sm font-bold text-blue-600" value={activeProduct.manualData.price} onChange={e=>updateProductData('price',e.target.value)} placeholder="Harga"/>
-                                            <input type="text" className="w-full border rounded p-2 text-sm" value={activeProduct.manualData.condition} onChange={e=>updateProductData('condition',e.target.value)} placeholder="Kondisi"/>
+                                    <div className="space-y-5">
+                                        <div>
+                                            <label className="text-[10px] font-mono text-cyan-600 tracking-widest uppercase mb-1 block">Judul Laptop</label>
+                                            <input type="text" className="tech-input w-full rounded-lg p-3 text-sm font-bold placeholder-slate-700" value={activeProduct.manualData.title} onChange={e=>updateProductData('title',e.target.value)} placeholder="Contoh: Macbook Pro M1" />
                                         </div>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <input type="text" className="border rounded p-2 text-sm" value={activeProduct.manualData.processor} onChange={e=>updateProductData('processor',e.target.value)} placeholder="Processor"/>
-                                            <input type="text" className="border rounded p-2 text-sm" value={activeProduct.manualData.ram} onChange={e=>updateProductData('ram',e.target.value)} placeholder="RAM"/>
-                                            <input type="text" className="border rounded p-2 text-sm" value={activeProduct.manualData.storage} onChange={e=>updateProductData('storage',e.target.value)} placeholder="Storage"/>
-                                            <input type="text" className="border rounded p-2 text-sm" value={activeProduct.manualData.screen} onChange={e=>updateProductData('screen',e.target.value)} placeholder="Layar"/>
+                                        <div className="grid grid-cols-2 gap-5">
+                                            <div>
+                                                <label className="text-[10px] font-mono text-cyan-600 tracking-widest uppercase mb-1 block">Harga</label>
+                                                <input type="text" className="tech-input w-full rounded-lg p-3 text-sm text-cyan-400 font-bold placeholder-slate-700" value={activeProduct.manualData.price} onChange={e=>updateProductData('price',e.target.value)} placeholder="0" />
+                                            </div>
+                                            <div>
+                                                <label className="text-[10px] font-mono text-cyan-600 tracking-widest uppercase mb-1 block">Kondisi</label>
+                                                <input type="text" className="tech-input w-full rounded-lg p-3 text-sm placeholder-slate-700" value={activeProduct.manualData.condition} onChange={e=>updateProductData('condition',e.target.value)} placeholder="Bekas / Baru" />
+                                            </div>
                                         </div>
-                                        <textarea className="w-full border rounded p-2 text-sm h-20" value={activeProduct.manualData.others} onChange={e=>updateProductData('others',e.target.value)} placeholder="Keterangan Lain"></textarea>
+                                        <div className="grid grid-cols-2 gap-5">
+                                            <div><label className="text-[10px] font-mono text-cyan-600 tracking-widest block mb-1">Processor</label><input type="text" className="tech-input w-full rounded-lg p-3 text-sm placeholder-slate-700" value={activeProduct.manualData.processor} onChange={e=>updateProductData('processor',e.target.value)} placeholder="Intel / AMD" /></div>
+                                            <div><label className="text-[10px] font-mono text-cyan-600 tracking-widest block mb-1">RAM</label><input type="text" className="tech-input w-full rounded-lg p-3 text-sm placeholder-slate-700" value={activeProduct.manualData.ram} onChange={e=>updateProductData('ram',e.target.value)} placeholder="8 GB" /></div>
+                                            <div><label className="text-[10px] font-mono text-cyan-600 tracking-widest block mb-1">Storage</label><input type="text" className="tech-input w-full rounded-lg p-3 text-sm placeholder-slate-700" value={activeProduct.manualData.storage} onChange={e=>updateProductData('storage',e.target.value)} placeholder="256 GB SSD" /></div>
+                                            <div><label className="text-[10px] font-mono text-cyan-600 tracking-widest block mb-1">Layar</label><input type="text" className="tech-input w-full rounded-lg p-3 text-sm placeholder-slate-700" value={activeProduct.manualData.screen} onChange={e=>updateProductData('screen',e.target.value)} placeholder="14 Inch" /></div>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-mono text-cyan-600 tracking-widest block mb-1">Keterangan Lain</label>
+                                            <textarea className="tech-input w-full rounded-lg p-3 text-sm h-24 placeholder-slate-700 resize-none" value={activeProduct.manualData.others} onChange={e=>updateProductData('others',e.target.value)} placeholder="Minus, kelengkapan, dll..."></textarea>
+                                        </div>
                                     </div>
                                 ) : (
-                                    <textarea className="w-full h-80 p-3 bg-slate-50 border rounded text-sm font-mono" value={activeProduct.pasteText} onChange={e=>updateProductData('paste',e.target.value)} placeholder="Judul..."></textarea>
+                                    <div className="h-full flex flex-col">
+                                        <label className="text-[10px] font-mono text-cyan-600 tracking-widest uppercase mb-2 block">Data Teks</label>
+                                        <textarea className="tech-input flex-1 w-full p-4 rounded-lg text-sm font-mono leading-relaxed resize-none min-h-[400px] bg-[#050B14]" value={activeProduct.pasteText} onChange={e=>updateProductData('paste',e.target.value)} placeholder="Judul Laptop&#10;Spek 1...&#10;Harga : ..."></textarea>
+                                    </div>
                                 )}
                             </div>
                         </div>
 
-                        <div className="lg:col-span-4 bg-white rounded-xl border flex flex-col h-[calc(100vh-100px)] sticky top-20">
-                            <div className="p-3 border-b font-bold text-sm text-slate-700">Preview ({generatedPreviews.length})</div>
-                            <div className="flex-1 overflow-y-auto p-3 bg-slate-100">
-                                <div className="grid grid-cols-4 gap-2">
-                                    {generatedPreviews.map((url,i)=>(
-                                        <div key={i} onClick={()=>setPreviewModal({url,index:i})} className="relative group shadow-sm rounded-lg overflow-hidden cursor-pointer border border-white hover:border-indigo-500 aspect-[9/16] bg-white">
-                                            <img src={url} className="w-full h-full object-cover"/>
-                                            <div className="absolute top-1 right-1 bg-black/60 text-white text-[8px] px-1 rounded-sm opacity-0 group-hover:opacity-100"><Icon name="maximize-2" size={10}/></div>
+                        {/* 3. PREVIEW & EXPORT */}
+                        <div className="lg:col-span-4 flex flex-col gap-4">
+                            <div className="tech-panel rounded-xl flex flex-col h-[calc(100vh-120px)] sticky top-20 overflow-hidden">
+                                <div className="p-4 border-b border-slate-700/50 bg-[#1E293B]/40 flex justify-between items-center">
+                                    <span className="font-mono font-bold text-xs text-cyan-400 tracking-widest flex items-center gap-2"><Icon name="monitor" size={16}/> Preview Story</span>
+                                    <span className="text-[10px] font-mono bg-cyan-500/10 text-cyan-300 px-2 py-1 rounded border border-cyan-500/20">{generatedPreviews.length} Dibuat</span>
+                                </div>
+                                
+                                <div className="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar relative">
+                                    <div className="absolute inset-0 bg-gradient-to-b from-[#0B1120] to-transparent h-4 pointer-events-none z-10"></div>
+                                    {generatedPreviews.length > 0 ? (
+                                        <div className="grid grid-cols-3 gap-3">
+                                            {generatedPreviews.map((url,i)=>(
+                                                <div key={i} onClick={()=>setPreviewModal({url,index:i})} className="relative group rounded-lg overflow-hidden cursor-pointer border border-slate-700 hover:border-cyan-400 aspect-[9/16] bg-black shadow-[0_0_15px_rgba(0,0,0,0.8)] transition-all transform hover:scale-105 hover:z-10">
+                                                    <img src={url} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"/>
+                                                    <div className="absolute inset-0 bg-cyan-500/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                                    <div className="absolute top-1.5 right-1.5 bg-black/80 backdrop-blur-md border border-slate-600 text-cyan-400 text-[9px] font-mono px-1.5 py-0.5 rounded shadow-lg">
+                                                        #{i + 1}
+                                                    </div>
+                                                </div>
+                                            ))}
                                         </div>
-                                    ))}
+                                    ) : (
+                                        <div className="h-full flex flex-col items-center justify-center text-slate-600 text-xs font-mono">
+                                            <Icon name="zap-off" size={40} className="mb-3 opacity-20"/>
+                                            [ Belum ada foto ]
+                                        </div>
+                                    )}
                                 </div>
-                            </div>
-                            <div className="p-4 bg-white border-t border-slate-200 space-y-2">
-                                <div className="flex gap-2">
-                                    <button onClick={downloadAllImages} disabled={generatedPreviews.length === 0 || isDownloadingAllJPGs} className="flex-1 py-2.5 border-2 border-slate-800 text-slate-800 rounded-lg font-bold hover:bg-slate-800 hover:text-white transition-colors flex items-center justify-center gap-1 text-xs md:text-sm">
-                                        <Icon name="download" size={14} /> Produk Ini
-                                    </button>
-                                    <button onClick={handleDownloadAllProductsJPG} disabled={isDownloadingAllJPGs || products.every(p => p.images.length === 0)} className="flex-1 py-2.5 border-2 border-slate-800 text-slate-800 rounded-lg font-bold hover:bg-slate-800 hover:text-white transition-colors flex items-center justify-center gap-1 text-xs md:text-sm">
-                                        {isDownloadingAllJPGs ? <Icon name="loader-2" size={14} className="animate-spin" /> : <Icon name="images" size={14} />} Semua Produk
+                                
+                                {/* EXPORT ACTIONS */}
+                                <div className="p-4 border-t border-slate-700/50 bg-[#0B1120]/80 space-y-3">
+                                    <div className="flex gap-3">
+                                        <button 
+                                            onClick={downloadAllImages} 
+                                            disabled={generatedPreviews.length === 0 || isDownloadingAllJPGs} 
+                                            className="flex-1 py-3 text-xs md:text-sm font-bold rounded-lg border border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 hover:shadow-[inset_0_0_15px_rgba(6,182,212,0.2)] disabled:opacity-30 disabled:hover:bg-transparent transition-all flex flex-col items-center justify-center gap-1 font-mono tracking-wider">
+                                            <Icon name="download" size={16} /> Produk Ini
+                                        </button>
+                                        <button 
+                                            onClick={handleDownloadAllProductsJPG} 
+                                            disabled={isDownloadingAllJPGs || products.every(p => p.images.length === 0)} 
+                                            className="flex-1 py-3 text-xs md:text-sm font-bold rounded-lg border border-purple-500/30 text-purple-400 hover:bg-purple-500/10 hover:border-purple-400 hover:shadow-[inset_0_0_15px_rgba(168,85,247,0.2)] disabled:opacity-30 disabled:hover:bg-transparent transition-all flex flex-col items-center justify-center gap-1 font-mono tracking-wider">
+                                            {isDownloadingAllJPGs ? <Icon name="loader-2" size={16} className="animate-spin" /> : <Icon name="layers" size={16} />} 
+                                            Semua Produk
+                                        </button>
+                                    </div>
+                                    
+                                    <button 
+                                        onClick={handleGeneratePDF} 
+                                        disabled={isGeneratingPDF || isDownloadingAllJPGs} 
+                                        className="w-full py-3.5 bg-gradient-to-r from-cyan-600 to-blue-700 text-white rounded-lg font-bold hover:from-cyan-500 hover:to-blue-600 disabled:opacity-50 flex justify-center items-center gap-2 shadow-[0_0_20px_rgba(6,182,212,0.4)] border border-cyan-400/50 transition-all uppercase tracking-widest text-sm">
+                                        {isGeneratingPDF ? <Icon name="loader-2" className="animate-spin" /> : <Icon name="file-text" />} 
+                                        Download Katalog PDF
                                     </button>
                                 </div>
-                                <button onClick={handleGeneratePDF} disabled={isGeneratingPDF || isDownloadingAllJPGs} className="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 flex justify-center gap-2 shadow-lg">{isGeneratingPDF ? <Icon name="loader-2" className="animate-spin" /> : <Icon name="file-text" />} Download PDF</button>
                             </div>
                         </div>
                     </div>
 
+                    {/* MODAL PREVIEW & CROP (TECH STYLE) */}
                     {previewModal && (
-                        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={()=>setPreviewModal(null)}>
-                            <div className="relative max-w-md w-full bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col" onClick={e=>e.stopPropagation()}>
-                                <div className="p-3 border-b flex justify-between items-center bg-slate-50">
-                                    <h3 className="font-bold text-slate-700 text-sm flex items-center gap-2"><Icon name="image" size={16}/> Gambar #{previewModal.index+1}</h3>
-                                    <button onClick={()=>setPreviewModal(null)} className="text-slate-400 hover:text-red-500"><Icon name="x" size={18}/></button>
+                        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#050B14]/90 backdrop-blur-xl" onClick={()=>setPreviewModal(null)}>
+                            <div className="relative max-w-md w-full tech-panel rounded-2xl overflow-hidden flex flex-col border-cyan-500/40" onClick={e=>e.stopPropagation()}>
+                                <div className="p-4 border-b border-slate-700/50 bg-[#0B1120] flex justify-between items-center">
+                                    <h3 className="font-mono tracking-widest text-cyan-400 text-sm flex items-center gap-2"><Icon name="scan" size={16}/> Preview Gambar #{previewModal.index+1}</h3>
+                                    <button onClick={()=>setPreviewModal(null)} className="text-slate-400 hover:text-red-400 transition-colors bg-slate-800 rounded-lg p-1.5 border border-slate-700 hover:border-red-500/50"><Icon name="x" size={16}/></button>
                                 </div>
-                                <div className="p-4 bg-slate-200 flex justify-center items-center min-h-[300px] relative group">
-                                    {previewModal.index>0 && <button onClick={handlePrevPreview} className="absolute left-2 bg-white/80 p-2 rounded-full shadow hover:scale-110"><Icon name="chevron-left"/></button>}
-                                    <img src={previewModal.url} className="max-h-[60vh] w-auto object-contain rounded-lg shadow-lg"/>
-                                    {previewModal.index<generatedPreviews.length-1 && <button onClick={handleNextPreview} className="absolute right-2 bg-white/80 p-2 rounded-full shadow hover:scale-110"><Icon name="chevron-right"/></button>}
+                                <div className="p-6 bg-[#0B1120]/50 flex justify-center items-center min-h-[400px] relative group">
+                                    {previewModal.index>0 && <button onClick={handlePrevPreview} className="absolute left-3 bg-[#0F172A]/80 border border-cyan-500/30 text-cyan-400 hover:bg-cyan-900/50 hover:text-cyan-200 p-2.5 rounded-full shadow-[0_0_15px_rgba(6,182,212,0.2)] transition-all z-10 backdrop-blur-md"><Icon name="chevron-left" size={20}/></button>}
+                                    
+                                    <div className="relative ring-1 ring-slate-700 shadow-2xl rounded-lg overflow-hidden">
+                                        <img src={previewModal.url} className="max-h-[65vh] w-auto object-contain" alt="Preview"/>
+                                        <div className="absolute inset-0 bg-cyan-500/5 pointer-events-none mix-blend-overlay"></div>
+                                    </div>
+                                    
+                                    {previewModal.index<generatedPreviews.length-1 && <button onClick={handleNextPreview} className="absolute right-3 bg-[#0F172A]/80 border border-cyan-500/30 text-cyan-400 hover:bg-cyan-900/50 hover:text-cyan-200 p-2.5 rounded-full shadow-[0_0_15px_rgba(6,182,212,0.2)] transition-all z-10 backdrop-blur-md"><Icon name="chevron-right" size={20}/></button>}
                                 </div>
-                                <div className="p-4 bg-white border-t space-y-3">
-                                    <button onClick={()=>startCrop(previewModal.index)} className="w-full py-2.5 border-2 border-dashed border-indigo-300 text-indigo-600 hover:bg-indigo-50 rounded-xl font-bold flex justify-center gap-2"><Icon name="crop" size={20}/> Potong/Crop Foto Asli</button>
-                                    <button onClick={()=>{downloadImage(previewModal.url, `Story_${previewModal.index+1}.png`)}} className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex justify-center gap-2 shadow-lg"><Icon name="download" size={20}/> Download Gambar Ini</button>
+                                <div className="p-5 bg-[#0B1120] border-t border-slate-700/50 space-y-3">
+                                    <button onClick={()=>startCrop(previewModal.index)} className="w-full py-3 border border-dashed border-cyan-500/50 text-cyan-400 hover:bg-cyan-950/30 hover:border-cyan-400 rounded-xl font-mono tracking-wider text-sm font-bold flex justify-center items-center gap-2 transition-all"><Icon name="crop" size={18}/> Potong/Crop Foto Asli</button>
+                                    <button onClick={()=>{const a=document.createElement('a');a.href=previewModal.url;a.download=getFileName(previewModal.index);a.click()}} className="w-full py-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl font-bold flex justify-center items-center gap-2 shadow-[0_0_20px_rgba(6,182,212,0.4)] border border-cyan-400/50 transition-all font-mono tracking-wider text-sm"><Icon name="download" size={18}/> Download Gambar Ini</button>
                                 </div>
                             </div>
                         </div>
